@@ -3,7 +3,8 @@
 **Course:** Database Management Systems (DBMS), 4th Semester  
 **Project Type:** Semester Project, Full-Stack Web Application  
 **Primary Author / Contributor:** Syed Obaid Ali (Roll No: 9321)  
-**Project Repository:** [github.com/obaids093-prog/SehatHub-Pharmacy](https://github.com/obaids093-prog/SehatHub-Pharmacy)
+**Project Repository:** [github.com/obaids093-prog/SehatHub-Pharmacy](https://github.com/obaids093-prog/SehatHub-Pharmacy)  
+**Video Walkthrough:** [Watch on YouTube](https://youtu.be/WUArUYThma8)
 
 ---
 

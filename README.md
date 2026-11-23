@@ -9,6 +9,16 @@ The application uses a 3-tier architecture with Python Flask, MySQL, and Tailwin
 [![MySQL](https://img.shields.io/badge/MySQL-8.0+-4479A1?style=flat&logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.x-38B2D8?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Groq AI](https://img.shields.io/badge/Groq_Cloud-Vision_&_NLP-F55036?style=flat)](https://groq.com/)
+[![YouTube Demo](https://img.shields.io/badge/YouTube-Watch%20Demo-FF0000?style=flat&logo=youtube&logoColor=white)](https://youtu.be/WUArUYThma8)
+
+---
+
+## Video Walkthrough
+
+Watch the full system demo and feature walkthrough on YouTube:  
+[![Watch SehatHub Demo Video](https://img.shields.io/badge/▶️%20Watch%20Demo%20Video-YouTube-red?style=for-the-badge&logo=youtube)](https://youtu.be/WUArUYThma8)  
+Link: [https://youtu.be/WUArUYThma8](https://youtu.be/WUArUYThma8)
+
 
 ---
 
