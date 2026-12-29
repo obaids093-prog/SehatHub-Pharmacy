@@ -4,14 +4,25 @@ This is the entry point of our website. We run this file to start the server.
 """
 
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from flask_cors import CORS
 from dotenv import load_dotenv
 import os
+import secrets
 
 # Load secret variables from .env file (database password, secret key, etc.)
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.getenv('SECRET_KEY', 'dev-secret-key-change-this')
+_env_secret = os.getenv('SECRET_KEY', '').strip()
+if not _env_secret or _env_secret in ('dev-secret-key-change-this', 'change-this-to-any-random-secret-text-123'):
+    # Avoid weak predictable secrets; generate strong runtime key when none is configured
+    _env_secret = secrets.token_hex(32)
+app.secret_key = _env_secret
+
+# Configure CORS strictly for versioned mobile/external API endpoints
+_cors_raw = os.getenv('CORS_ORIGINS', '*').strip()
+_cors_origins = '*' if _cors_raw == '*' else [o.strip() for o in _cors_raw.split(',') if o.strip()]
+CORS(app, resources={r"/api/v1/*": {"origins": _cors_origins}}, supports_credentials=False)
 
 # Deployment Hygiene & Hardening
 from datetime import timedelta
@@ -41,6 +52,9 @@ app.register_blueprint(admin_bp)
 
 from routes.delivery import delivery_bp
 app.register_blueprint(delivery_bp)
+
+from routes.api import api_bp
+app.register_blueprint(api_bp)
 
 # ============================================================
 # GLOBAL CSRF TOKEN
@@ -159,10 +173,11 @@ def mark_notifications_read():
 @app.after_request
 def add_no_cache_headers(response):
     from flask import session
+    from utils.security import apply_security_headers
     if 'user_id' in session:
         response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
         response.headers['Pragma'] = 'no-cache'
-    return response
+    return apply_security_headers(response)
 
 
 # ============================================================
@@ -426,11 +441,23 @@ def home():
 # ============================================================
 @app.errorhandler(404)
 def page_not_found(e):
+    if request.path.startswith('/api/'):
+        return jsonify({'success': False, 'error': 'Endpoint not found.'}), 404
     return render_template('errors/404.html'), 404
+
+
+@app.errorhandler(413)
+def payload_too_large(e):
+    if request.path.startswith('/api/'):
+        return jsonify({'success': False, 'error': 'Uploaded file exceeds the 5MB limit.'}), 413
+    flash('Uploaded file is too large (max 5MB).', 'error')
+    return redirect(request.referrer or url_for('home'))
 
 
 @app.errorhandler(500)
 def internal_server_error(e):
+    if request.path.startswith('/api/'):
+        return jsonify({'success': False, 'error': 'Internal server error.'}), 500
     return render_template('errors/500.html'), 500
 
 
@@ -439,7 +466,7 @@ def internal_server_error(e):
 # ============================================================
 if __name__ == '__main__':
     debug_mode = os.environ.get('FLASK_DEBUG', 'False').lower() in ('true', '1', 't')
-    host = os.environ.get('FLASK_HOST', '127.0.0.1')
+    host = os.environ.get('FLASK_HOST', '0.0.0.0')
     port = int(os.environ.get('PORT', 5001))
     print(f" * Starting SehatHub on http://{host}:{port}")
     app.run(host=host, debug=debug_mode, port=port)

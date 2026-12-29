@@ -9,6 +9,7 @@ The application uses a 3-tier architecture with Python Flask, MySQL, and Tailwin
 [![MySQL](https://img.shields.io/badge/MySQL-8.0+-4479A1?style=flat&logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.x-38B2D8?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Groq AI](https://img.shields.io/badge/Groq_Cloud-Vision_&_NLP-F55036?style=flat)](https://groq.com/)
+[![React Native](https://img.shields.io/badge/React_Native-Expo_App-61DAFB?style=flat&logo=react&logoColor=black)](../sehathub-mobile/README.md)
 [![YouTube Demo](https://img.shields.io/badge/YouTube-Watch%20Demo-FF0000?style=flat&logo=youtube&logoColor=white)](https://youtu.be/WUArUYThma8)
 
 ---
@@ -75,8 +76,19 @@ Link: [https://youtu.be/WUArUYThma8](https://youtu.be/WUArUYThma8)
 - **Cross-Site Request Forgery (CSRF):** Synchronizer tokens validated on state-changing POST requests via `utils/csrf.py`.
 - **Password Security:** Salted Bcrypt hashes stored in MySQL; plain-text passwords are never saved.
 - **Access Control:** Role decorators (`@customer_required`, `@pharmacist_required`, `@admin_required`, `@delivery_required`) guard each route.
-- **Brute-Force Rate Limiting:** Login throttling and lockout windows via `utils/rate_limit.py`.
+- **Brute-Force Rate Limiting:** Login, signup, checkout, and AI endpoint throttling via `utils/rate_limit.py` and `utils/security.py`.
+- **Email OTP & Fake-Domain Blocker:** Disposable email rejection, MX mail-server verification, and HMAC-SHA256 hashed 6-digit Email OTPs via `utils/email_otp.py`.
+- **JWT Mobile Authentication:** Access & refresh tokens (`utils/jwt_auth.py`) with `expo-secure-store` on mobile, plus Pillow magic-byte upload inspection and OWASP HTTP security headers.
 - **Session Protection:** Configured with `HttpOnly`, `SameSite=Lax`, and configurable `Secure` flags.
+
+---
+
+## Mobile App & Unified REST API (`/api/v1`)
+
+SehatHub includes a cross-platform **React Native (Expo)** mobile application (`sehathub-mobile/`) connected to the same MySQL database through 35+ versioned JSON endpoints in `routes/api/`:
+- **Customer & Guest Portals:** Guest browsing, OTP signup, 3D animated home showcase, category/brand filters, cart & atomic COD checkout, live 4-stage order tracking, AI Prescription Scanner, and AI Health Assistant.
+- **Staff Portals:** Dedicated **Pharmacist Portal** (prescription queue, stock management), **Admin Console** (revenue charts, user management, catalog CRUD, sales reports, audit logs), and **Delivery Rider Portal**.
+- **Documentation:** See [API_DOCUMENTATION.md](API_DOCUMENTATION.md) and [ARCHITECTURE_AND_SECURITY.md](ARCHITECTURE_AND_SECURITY.md).
 
 ---
 
@@ -115,22 +127,28 @@ sehathub/
 ├── sehathub_db.sql             # Complete database schema and seed data
 ├── ER diagram.png              # Entity-Relationship diagram
 ├── PROJECT_DOCUMENTATION.md    # Full academic and technical specification
+├── API_DOCUMENTATION.md        # Versioned /api/v1 REST API reference
+├── ARCHITECTURE_AND_SECURITY.md # Unified Web + Mobile & OWASP security guide
 ├── .env.example                # Template for environment variables
 ├── config/
-│   └── database.py             # MySQL connection pool handler
+│   └── database.py             # MySQL connection pool & Cloud SSL handler
 ├── routes/
-│   ├── auth.py                 # Signup, login, password reset
+│   ├── auth.py                 # Signup, login, Email OTP & password reset
 │   ├── customer.py             # Catalog browsing, cart, checkout, tracking
 │   ├── pharmacist.py           # Stock management and prescription verification
 │   ├── admin.py                # Sales analytics and user administration
-│   └── delivery.py             # Delivery status dispatching
+│   ├── delivery.py             # Delivery status dispatching
+│   └── api/                    # Modular /api/v1 REST APIs for mobile app
 ├── utils/
 │   ├── ai_prescription.py      # Groq Vision prescription extraction
 │   ├── ai_chatbot.py           # Groq NLP health assistant
 │   ├── auth_helpers.py         # Role-based route decorators
 │   ├── csrf.py                 # CSRF generation and verification
+│   ├── email_otp.py            # HMAC-SHA256 6-digit Email OTP service
+│   ├── jwt_auth.py             # JWT access/refresh tokens & RBAC decorator
 │   ├── rate_limit.py           # Login attempt throttling
-│   └── validators.py           # Input validation helpers
+│   ├── security.py             # OWASP headers, API rate limits, magic-byte upload check
+│   └── validators.py           # Input, disposable-email & MX validation helpers
 ├── templates/                  # Jinja2 HTML templates organized by role
 ├── static/                     # CSS, JavaScript, and UI assets
 ├── images/                     # Interface screenshots

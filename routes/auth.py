@@ -13,7 +13,8 @@ from datetime import datetime, timedelta
 from config.database import get_db_connection
 from utils.csrf import validate_csrf_token
 from utils.rate_limit import is_locked_out, record_failed_attempt, clear_attempts
-from utils.validators import is_valid_phone, is_valid_email, password_strength_error, is_valid_full_name
+from utils.validators import is_valid_phone, is_valid_email, validate_signup_email, password_strength_error, is_valid_full_name
+from utils.email_otp import ensure_otp_schema, issue_email_otp, verify_email_otp, send_password_reset_link
 
 # Create a Blueprint named "auth". The url_prefix means every route
 # in this file automatically starts with /auth (e.g. /auth/signup)
@@ -72,8 +73,9 @@ def signup():
             flash('Please enter your full name.', 'error')
             return render_template('auth/signup.html')
 
-        if not is_valid_email(email):
-            flash('Please enter a valid email address.', 'error')
+        email_ok, email_err = validate_signup_email(email)
+        if not email_ok:
+            flash(email_err, 'error')
             return render_template('auth/signup.html')
 
         if not is_valid_phone(phone):
@@ -97,13 +99,19 @@ def signup():
         cursor = connection.cursor()
 
         try:
+            ensure_otp_schema(connection)
             # ----------------------------------------------------------
             # STEP 3: Check if this email is already registered
             # ----------------------------------------------------------
-            cursor.execute("SELECT user_id FROM users WHERE email = %s", (email,))
+            cursor.execute("SELECT user_id, email_verified FROM users WHERE email = %s", (email,))
             existing_user = cursor.fetchone()
 
             if existing_user:
+                if not existing_user[1]:
+                    issue_email_otp(connection, email, purpose='signup', enforce_cooldown=True)
+                    session['pending_verify_email'] = email
+                    flash('Please verify your email. A new verification code has been sent.', 'info')
+                    return redirect(url_for('auth.verify_otp'))
                 flash('An account with this email already exists. Please log in instead.', 'error')
                 return render_template('auth/signup.html')
 
@@ -126,8 +134,8 @@ def signup():
             # this public form - this is a security decision).
             # ----------------------------------------------------------
             cursor.execute(
-                """INSERT INTO users (full_name, email, password_hash, phone, role)
-                   VALUES (%s, %s, %s, %s, 'customer')""",
+                """INSERT INTO users (full_name, email, password_hash, phone, role, email_verified)
+                   VALUES (%s, %s, %s, %s, 'customer', 0)""",
                 (full_name, email, hashed_password_str, phone)
             )
 
@@ -149,8 +157,10 @@ def signup():
             # Commit = actually save these changes permanently to the database
             connection.commit()
 
-            flash('Account created successfully! Please log in.', 'success')
-            return redirect(url_for('auth.login'))
+            issue_email_otp(connection, email, purpose='signup', enforce_cooldown=False)
+            session['pending_verify_email'] = email
+            flash('Account created! Enter the 6-digit code sent to your email to verify.', 'success')
+            return redirect(url_for('auth.verify_otp'))
 
         except Exception as e:
             # If anything went wrong, undo any partial changes
@@ -210,11 +220,12 @@ def login():
         cursor = connection.cursor(dictionary=True)
 
         try:
+            ensure_otp_schema(connection)
             # ----------------------------------------------------------
             # STEP 2: Look up the user by email
             # ----------------------------------------------------------
             cursor.execute(
-                "SELECT user_id, full_name, password_hash, role FROM users WHERE email = %s OR username = %s",
+                "SELECT user_id, full_name, email, password_hash, role, is_active, email_verified FROM users WHERE email = %s OR username = %s",
                 (email, email)
             )
             user = cursor.fetchone()
@@ -238,6 +249,16 @@ def login():
                 record_failed_attempt(ip_address)
                 flash('Incorrect email or password.', 'error')
                 return render_template('auth/login.html')
+
+            if not user.get('is_active', 1):
+                flash('Your account has been deactivated. Contact support.', 'error')
+                return render_template('auth/login.html')
+
+            if not user.get('email_verified', 1):
+                issue_email_otp(connection, user['email'], purpose='signup', enforce_cooldown=True)
+                session['pending_verify_email'] = user['email']
+                flash('Please verify your email address before logging in.', 'info')
+                return redirect(url_for('auth.verify_otp'))
 
             # ----------------------------------------------------------
             # STEP 4: Password is correct - create the session
@@ -284,6 +305,62 @@ def login():
 
     # GET request - just show the empty login form
     return render_template('auth/login.html')
+
+
+@auth_bp.route('/verify-otp', methods=['GET', 'POST'])
+def verify_otp():
+    email = (request.form.get('email') or session.get('pending_verify_email') or '').strip().lower()
+    if not email:
+        return redirect(url_for('auth.login'))
+
+    if request.method == 'POST':
+        if not validate_csrf_token(request.form.get('csrf_token')):
+            flash('Your session expired or this request looked suspicious. Please try again.', 'error')
+            return render_template('auth/verify_otp.html', email=email)
+
+        otp_code = request.form.get('otp', '').strip()
+        connection = get_db_connection()
+        if connection is None:
+            flash('Could not connect to database.', 'error')
+            return render_template('auth/verify_otp.html', email=email)
+
+        try:
+            ok, err_msg = verify_email_otp(connection, email, otp_code, purpose='signup', consume=True)
+            if not ok:
+                flash(err_msg, 'error')
+                return render_template('auth/verify_otp.html', email=email)
+
+            cursor = connection.cursor()
+            cursor.execute("UPDATE users SET email_verified = 1 WHERE email = %s", (email,))
+            connection.commit()
+            cursor.close()
+            session.pop('pending_verify_email', None)
+            flash('Email verified! You can now log in.', 'success')
+            return redirect(url_for('auth.login'))
+        finally:
+            connection.close()
+
+    return render_template('auth/verify_otp.html', email=email)
+
+
+@auth_bp.route('/resend-otp', methods=['POST'])
+def resend_otp():
+    if not validate_csrf_token(request.form.get('csrf_token')):
+        flash('Invalid security token.', 'error')
+        return redirect(url_for('auth.verify_otp'))
+
+    email = (request.form.get('email') or session.get('pending_verify_email') or '').strip().lower()
+    if not email:
+        return redirect(url_for('auth.login'))
+
+    connection = get_db_connection()
+    if connection:
+        try:
+            ok, msg, _ = issue_email_otp(connection, email, purpose='signup', enforce_cooldown=True)
+            flash(msg, 'success' if ok else 'error')
+        finally:
+            connection.close()
+    return redirect(url_for('auth.verify_otp'))
 
 
 @auth_bp.route('/logout')
@@ -346,6 +423,7 @@ def forgot_password():
                 )
                 connection.commit()
                 reset_link = url_for('auth.reset_password', token=token, _external=True)
+                send_password_reset_link(email, reset_link)
 
             cursor.close()
             return render_template('auth/forgot_password.html', reset_link=reset_link, submitted=True)

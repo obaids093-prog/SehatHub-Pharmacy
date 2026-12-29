@@ -112,18 +112,33 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div class="md:col-span-2">
                         <label class="block text-xs font-bold text-on-surface-variant uppercase mb-1.5" for="current_password">Current Password</label>
-                        <input type="password" id="current_password" name="current_password" required
-                               class="w-full md:w-1/2 px-4 py-3 rounded-lg border border-outline-variant bg-surface-bright text-sm focus:ring-2 focus:ring-primary/30 outline-none">
+                        <div class="relative w-full md:w-1/2">
+                            <input type="password" id="current_password" name="current_password" required
+                                   class="w-full px-4 py-3 pr-11 rounded-lg border border-outline-variant bg-surface-bright text-sm focus:ring-2 focus:ring-primary/30 outline-none">
+                            <button type="button" onclick="toggleProfilePw('current_password', 'currPwEye')" class="absolute right-3 top-1/2 -translate-y-1/2 text-outline-variant hover:text-primary">
+                                <span class="material-symbols-outlined text-xl" id="currPwEye">visibility</span>
+                            </button>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-on-surface-variant uppercase mb-1.5" for="new_password">New Password</label>
-                        <input type="password" id="new_password" name="new_password" required
-                               class="w-full px-4 py-3 rounded-lg border border-outline-variant bg-surface-bright text-sm focus:ring-2 focus:ring-primary/30 outline-none">
+                        <div class="relative">
+                            <input type="password" id="new_password" name="new_password" required
+                                   class="w-full px-4 py-3 pr-11 rounded-lg border border-outline-variant bg-surface-bright text-sm focus:ring-2 focus:ring-primary/30 outline-none">
+                            <button type="button" onclick="toggleProfilePw('new_password', 'newPwEye')" class="absolute right-3 top-1/2 -translate-y-1/2 text-outline-variant hover:text-primary">
+                                <span class="material-symbols-outlined text-xl" id="newPwEye">visibility</span>
+                            </button>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-on-surface-variant uppercase mb-1.5" for="confirm_password">Confirm New Password</label>
-                        <input type="password" id="confirm_password" name="confirm_password" required
-                               class="w-full px-4 py-3 rounded-lg border border-outline-variant bg-surface-bright text-sm focus:ring-2 focus:ring-primary/30 outline-none">
+                        <div class="relative">
+                            <input type="password" id="confirm_password" name="confirm_password" required
+                                   class="w-full px-4 py-3 pr-11 rounded-lg border border-outline-variant bg-surface-bright text-sm focus:ring-2 focus:ring-primary/30 outline-none">
+                            <button type="button" onclick="toggleProfilePw('confirm_password', 'confPwEye')" class="absolute right-3 top-1/2 -translate-y-1/2 text-outline-variant hover:text-primary">
+                                <span class="material-symbols-outlined text-xl" id="confPwEye">visibility</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -132,5 +147,19 @@
         </div>
     </div>
 </div>
+
+<script>
+    function toggleProfilePw(inputId, iconId) {
+        const input = document.getElementById(inputId);
+        const icon = document.getElementById(iconId);
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.textContent = 'visibility_off';
+        } else {
+            input.type = 'password';
+            icon.textContent = 'visibility';
+        }
+    }
+</script>
 
 {% endblock %}

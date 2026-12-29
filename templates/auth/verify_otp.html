@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Verify Email | SehatHub{% endblock %}
+
+{% block header %}
+<header class="absolute top-0 w-full z-50 flex justify-between items-center px-margin-mobile md:px-margin-desktop h-24">
+    <a href="{{ url_for('home') }}" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+        <span class="material-symbols-outlined text-secondary text-3xl glow-pulse" style="font-variation-settings: 'FILL' 1;">health_and_safety</span>
+        <span class="font-headline-md text-headline-md font-bold text-white">SehatHub</span>
+    </a>
+</header>
+{% endblock %}
+
+{% block content %}
+<main class="min-h-screen pt-24 pb-12 px-margin-mobile flex items-center justify-center relative overflow-hidden bg-[#0B1426]">
+    <div class="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] bg-primary/30 rounded-full blur-[120px] blob-animation"></div>
+    <div class="absolute bottom-[-10%] left-[-5%] w-[450px] h-[450px] bg-secondary/20 rounded-full blur-[100px] blob-animation" style="animation-delay: -5s;"></div>
+
+    <div class="w-full max-w-md glass-dark rounded-2xl p-8 md:p-10 border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.5)] relative z-10">
+        <div class="text-center mb-8">
+            <div class="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-full mx-auto flex items-center justify-center mb-4">
+                <span class="material-symbols-outlined text-3xl text-white" style="font-variation-settings: 'FILL' 1;">mark_email_unread</span>
+            </div>
+            <h1 class="text-headline-lg font-headline-lg text-white mb-2">Verify Your Email</h1>
+            <p class="text-white/60 font-body-sm">
+                Enter the 6-digit verification code sent to
+                <span class="text-secondary font-semibold">{{ email }}</span>
+            </p>
+        </div>
+
+        <form class="space-y-5" method="POST" action="{{ url_for('auth.verify_otp') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="email" value="{{ email }}">
+
+            <div class="space-y-1.5">
+                <label class="block font-label-md text-label-md text-white/80" for="otp">6-Digit Code</label>
+                <input
+                    id="otp"
+                    name="otp"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="6"
+                    pattern="\d{6}"
+                    required
+                    placeholder="123456"
+                    class="w-full px-4 py-3.5 text-center tracking-[0.5em] text-2xl font-bold rounded-lg border border-white/10 bg-white/5 text-white focus:border-secondary focus:ring-1 focus:ring-secondary outline-none"
+                />
+            </div>
+
+            <button type="submit"
+                    class="w-full py-3.5 bg-gradient-to-r from-primary to-secondary text-white font-headline-md text-[16px] rounded-lg hover:shadow-[0_0_20px_rgba(239,108,0,0.4)] active:scale-[0.98] transition-all flex justify-center items-center gap-2">
+                Verify &amp; Continue
+                <span class="material-symbols-outlined">verified</span>
+            </button>
+        </form>
+
+        <form class="mt-4 text-center" method="POST" action="{{ url_for('auth.resend_otp') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="email" value="{{ email }}">
+            <button type="submit" class="text-xs text-primary-fixed-dim hover:text-white underline cursor-pointer">
+                Didn't receive the code? Resend OTP
+            </button>
+        </form>
+
+        <div class="text-center pt-5 mt-5 border-t border-white/10">
+            <a class="text-secondary font-bold text-sm hover:text-white transition-colors" href="{{ url_for('auth.login') }}">Back to Log In</a>
+        </div>
+    </div>
+</main>
+{% endblock %}

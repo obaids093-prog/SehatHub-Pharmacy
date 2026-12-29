@@ -10,6 +10,7 @@ from utils.auth_helpers import login_required
 from utils.pricing import calculate_delivery_charge
 from utils.csrf import validate_csrf_token
 from utils.validators import is_valid_phone, is_valid_full_name, password_strength_error
+from utils.security import validate_image_upload, api_rate_limit
 import difflib
 
 # All routes in this file start with /customer (e.g. /customer/medicines)
@@ -1417,8 +1418,9 @@ def upload_prescription():
                 flash('Please choose a file to upload.', 'error')
                 return redirect(url_for('customer.upload_prescription'))
 
-            if not is_allowed_prescription_file(file.filename):
-                flash('Only image files (JPG, PNG) or PDF are allowed.', 'error')
+            is_valid, err_msg, _ = validate_image_upload(file, allow_pdf=True)
+            if not is_valid:
+                flash(err_msg, 'error')
                 return redirect(url_for('customer.upload_prescription'))
 
             original_filename = secure_filename(file.filename)
@@ -1830,33 +1832,24 @@ def scan_prescription_page():
 
 
 @customer_bp.route('/api/ai/scan-prescription', methods=['POST'])
+@api_rate_limit('web_ai_scan', max_requests=10, window_seconds=60)
 def api_scan_prescription():
     """
     API Endpoint for uploading and analyzing prescription images with Groq Vision AI.
-    Handles invalid image detection and automatic file deletion.
+    Handles invalid image detection, CSRF validation, magic-byte inspection, and auto-cleanup.
     """
+    if not validate_csrf_token(request.headers.get('X-CSRFToken') or request.form.get('csrf_token')):
+        return jsonify({'success': False, 'error': 'Invalid or expired security token. Please refresh the page.'}), 403
+
     if 'prescription' not in request.files:
         return jsonify({'success': False, 'error': 'No file uploaded. Please select a prescription image.'}), 400
 
     file = request.files['prescription']
-    if not file or file.filename == '':
-        return jsonify({'success': False, 'error': 'No image file selected.'}), 400
+    is_valid, err_msg, _ = validate_image_upload(file, allow_pdf=False)
+    if not is_valid:
+        return jsonify({'success': False, 'error': err_msg}), 400
 
-    # 1. Allowed Extension Check
     filename = secure_filename(file.filename)
-    ext = os.path.splitext(filename)[1].lower()
-    allowed_exts = {'.jpg', '.jpeg', '.png', '.webp'}
-    
-    if ext not in allowed_exts:
-        return jsonify({'success': False, 'error': 'Unsupported file format! Please upload JPG, PNG, or WEBP images.'}), 400
-
-    # 2. File Size Check (Max 5MB)
-    file.seek(0, os.SEEK_END)
-    file_length = file.tell()
-    file.seek(0)
-    
-    if file_length > 5 * 1024 * 1024:
-        return jsonify({'success': False, 'error': 'File size too large! Maximum image size allowed is 5MB.'}), 400
 
     # 3. Save temp file for AI analysis
     upload_dir = os.path.join('static', 'uploads', 'prescriptions')
